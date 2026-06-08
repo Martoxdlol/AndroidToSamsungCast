@@ -70,13 +70,17 @@ class SoapClient(private val client: OkHttpClient) {
             DebugLogger.LogType.INFO
         )
 
-        val durationStr = if (durationMs > 0) formatMsToDurationString(durationMs) else null
+        val finalDurationMs = if (durationMs > 0) durationMs else 7200000L // 2 hour fallback to guarantee seeking is enabled
+        val durationStr = formatMsToDurationString(finalDurationMs)
         val sizeStr = if (size > 0) size.toString() else null
 
-        val protocolStr = if (sizeStr != null && durationStr != null) {
-            "http-get:*:$mimeType:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
-        } else {
-            "http-get:*:$mimeType:*"
+        val protocolStr = when (mimeType) {
+            "video/x-motion-jpeg" -> {
+                "http-get:*:video/x-motion-jpeg:DLNA.ORG_PN=MJPEG;DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+            }
+            else -> {
+                "http-get:*:$mimeType:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+            }
         }
 
         val resTag = buildString {
@@ -84,9 +88,7 @@ class SoapClient(private val client: OkHttpClient) {
             if (sizeStr != null) {
                 append(" size=\"$sizeStr\"")
             }
-            if (durationStr != null) {
-                append(" duration=\"$durationStr\"")
-            }
+            append(" duration=\"$durationStr\"")
             append(">$streamUrl</res>")
         }
 

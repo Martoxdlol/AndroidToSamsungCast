@@ -448,10 +448,49 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
             context.startService(intent)
         }
         DebugLogger.log("CastingViewModel", "Screen mirroring foreground capture service started.", DebugLogger.LogType.SUCCESS)
-        Toast.makeText(context, "Mirroring started! Open the URL on your device browser.", Toast.LENGTH_SHORT).show()
+
+        // Handshake directly to the selected TV
+        val device = _selectedDevice.value
+        val ip = _localIp.value
+        if (device != null && ip != null) {
+            val liveUrl = "http://$ip:8080/live"
+            viewModelScope.launch {
+                Toast.makeText(context, "Handshaking screen cast with TV...", Toast.LENGTH_SHORT).show()
+                val successSet = soapClient.setAVTransportUri(
+                    controlUrl = device.controlUrl,
+                    streamUrl = liveUrl,
+                    title = "Interactive Phone Cast",
+                    serviceType = device.serviceType,
+                    subtitleUrl = null,
+                    mimeType = "video/x-motion-jpeg"
+                )
+                if (successSet) {
+                    delay(400)
+                    val successPlay = soapClient.play(device.controlUrl, device.serviceType)
+                    if (successPlay) {
+                        Toast.makeText(context, "Mirroring screen on TV!", Toast.LENGTH_SHORT).show()
+                        DebugLogger.log("CastingViewModel", "Screen mirroring active on TV.", DebugLogger.LogType.SUCCESS)
+                    } else {
+                        Toast.makeText(context, "TV failed to start projection play.", Toast.LENGTH_SHORT).show()
+                        stopCastScreenService()
+                    }
+                } else {
+                    Toast.makeText(context, "TV rejected projection service setup.", Toast.LENGTH_SHORT).show()
+                    stopCastScreenService()
+                }
+            }
+        } else {
+            Toast.makeText(context, "Mirroring started! View on browser at http://${ip ?: "localhost"}:8080/", Toast.LENGTH_LONG).show()
+        }
     }
 
     fun stopCastScreenService() {
+        val device = _selectedDevice.value
+        if (device != null) {
+            viewModelScope.launch {
+                soapClient.stop(device.controlUrl, device.serviceType)
+            }
+        }
         val intent = Intent(context, ScreenCaptureService::class.java)
         context.stopService(intent)
         Toast.makeText(context, "Screen streaming session stopped", Toast.LENGTH_SHORT).show()
