@@ -1,0 +1,6 @@
+{
+  "name": "SwiftCast",
+  "description": "Premium screen casting and video streaming app designed to support Google Pixel devices casting to Samsung Smart TVs over local network.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
