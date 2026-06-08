@@ -76,10 +76,10 @@ class SoapClient(private val client: OkHttpClient) {
 
         val protocolStr = when (mimeType) {
             "video/x-motion-jpeg" -> {
-                "http-get:*:video/x-motion-jpeg:DLNA.ORG_PN=MJPEG;DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+                "http-get:*:video/x-motion-jpeg:*"
             }
             else -> {
-                "http-get:*:$mimeType:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+                "http-get:*:$mimeType:DLNA.ORG_OP=11;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
             }
         }
 
@@ -96,7 +96,7 @@ class SoapClient(private val client: OkHttpClient) {
             <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:sec="http://www.sec.co.kr/dlna">
                 <item id="0" parentID="-1" restricted="false">
                     <dc:title>$title</dc:title>
-                    <upnp:class>object.item.videoItem</upnp:class>
+                    <upnp:class>object.item.videoItem.movie</upnp:class>
                     $resTag
                     ${if (subtitleUrl != null) """
                     <res protocolInfo="http-get:*:text/srt:*">$subtitleUrl</res>

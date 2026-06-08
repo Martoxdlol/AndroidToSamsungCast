@@ -267,10 +267,10 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
     private fun getMimeType(title: String): String {
         val lowercaseTitle = title.lowercase()
         return when {
-            lowercaseTitle.endsWith(".mkv") -> "video/x-matroska"
-            lowercaseTitle.endsWith(".webm") -> "video/webm"
+            lowercaseTitle.endsWith(".mkv") || lowercaseTitle.endsWith(".webm") || lowercaseTitle.endsWith(".mov") || lowercaseTitle.endsWith(".mp4") -> {
+                "video/mp4"
+            }
             lowercaseTitle.endsWith(".avi") -> "video/x-msvideo"
-            lowercaseTitle.endsWith(".mov") -> "video/quicktime"
             lowercaseTitle.endsWith(".flv") -> "video/x-flv"
             lowercaseTitle.endsWith(".3gp") -> "video/3gpp"
             lowercaseTitle.endsWith(".wmv") -> "video/x-ms-wmv"
@@ -449,13 +449,12 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
         }
         DebugLogger.log("CastingViewModel", "Screen mirroring foreground capture service started.", DebugLogger.LogType.SUCCESS)
 
-        // Handshake directly to the selected TV
         val device = _selectedDevice.value
         val ip = _localIp.value
         if (device != null && ip != null) {
             val liveUrl = "http://$ip:8080/live"
             viewModelScope.launch {
-                Toast.makeText(context, "Handshaking screen cast with TV...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Connecting cast stream to ${device.name} natively...", Toast.LENGTH_SHORT).show()
                 val successSet = soapClient.setAVTransportUri(
                     controlUrl = device.controlUrl,
                     streamUrl = liveUrl,
@@ -468,10 +467,10 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
                     delay(400)
                     val successPlay = soapClient.play(device.controlUrl, device.serviceType)
                     if (successPlay) {
-                        Toast.makeText(context, "Mirroring screen on TV!", Toast.LENGTH_SHORT).show()
-                        DebugLogger.log("CastingViewModel", "Screen mirroring active on TV.", DebugLogger.LogType.SUCCESS)
+                        Toast.makeText(context, "Media project active natively on TV!", Toast.LENGTH_SHORT).show()
+                        DebugLogger.log("CastingViewModel", "Screen mirroring projection successfully initiated.", DebugLogger.LogType.SUCCESS)
                     } else {
-                        Toast.makeText(context, "TV failed to start projection play.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "TV failed to start projection stream.", Toast.LENGTH_SHORT).show()
                         stopCastScreenService()
                     }
                 } else {
@@ -479,8 +478,6 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
                     stopCastScreenService()
                 }
             }
-        } else {
-            Toast.makeText(context, "Mirroring started! View on browser at http://${ip ?: "localhost"}:8080/", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -488,7 +485,9 @@ class CastingViewModel(application: Application) : AndroidViewModel(application)
         val device = _selectedDevice.value
         if (device != null) {
             viewModelScope.launch {
-                soapClient.stop(device.controlUrl, device.serviceType)
+                try {
+                    soapClient.stop(device.controlUrl, device.serviceType)
+                } catch (e: Exception) {}
             }
         }
         val intent = Intent(context, ScreenCaptureService::class.java)

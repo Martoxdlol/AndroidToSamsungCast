@@ -306,7 +306,11 @@ fun CastingAppScreen() {
                         onPause = { viewModel.remotePause() },
                         onStop = { viewModel.remoteStop() },
                         onSeekBack = { viewModel.remoteSeek(maxOf(0L, currentProgressSeconds - 10)) },
-                        onSeekForward = { viewModel.remoteSeek(minOf(videoDurationSeconds, currentProgressSeconds + 10)) },
+                        onSeekForward = {
+                            val duration = if (videoDurationSeconds > 0) videoDurationSeconds else (activeVideo!!.duration / 1000)
+                            val maxDuration = if (duration > 0) duration else 7200L
+                            viewModel.remoteSeek(minOf(maxDuration, currentProgressSeconds + 10))
+                        },
                         onSeekTo = { newPosition -> viewModel.remoteSeek(newPosition) }
                     )
                 }
@@ -1236,7 +1240,13 @@ fun RemoteControlsCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Time progress bar slider
-            val totalSeconds = maxOf(1L, videoDurationSeconds)
+            val totalSeconds = if (videoDurationSeconds > 0) {
+                videoDurationSeconds
+            } else if (activeVideo.duration > 0) {
+                activeVideo.duration / 1000
+            } else {
+                3600L // 1 hour default fallback
+            }
             val currentPosRatio = currentProgressSeconds.toFloat() / totalSeconds.toFloat()
             var sliderValue by remember(currentProgressSeconds) { mutableStateOf(currentPosRatio) }
 

@@ -123,11 +123,10 @@ class HttpMediaServer(private val context: Context, private val port: Int) {
     private fun getStreamMimeType(): String {
         val title = StreamManager.currentVideoTitle.lowercase()
         return when {
-            title.endsWith(".mkv") -> "video/x-matroska"
-            title.endsWith(".webm") -> "video/webm"
+            title.endsWith(".mkv") || title.endsWith(".webm") || title.endsWith(".mov") || title.endsWith(".mp4") -> {
+                "video/mp4" // Always serve popular local codecs as video/mp4 for 100% smart TV compatibility
+            }
             title.endsWith(".avi") -> "video/x-msvideo"
-            title.endsWith(".mov") -> "video/quicktime"
-            title.endsWith(".flv") -> "video/x-flv"
             title.endsWith(".3gp") -> "video/3gpp"
             title.endsWith(".wmv") -> "video/x-ms-wmv"
             else -> "video/mp4"
@@ -192,12 +191,16 @@ class HttpMediaServer(private val context: Context, private val port: Int) {
                     "Content-Length: $chunkLength\r\n" +
                     "Content-Range: bytes $start-$end/$size\r\n" +
                     "Accept-Ranges: bytes\r\n" +
+                    "contentFeatures.dlna.org: DLNA.ORG_OP=11;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n" +
+                    "transferMode.dlna.org: Streaming\r\n" +
                     "Connection: keep-alive\r\n\r\n"
         } else {
             "HTTP/1.1 200 OK\r\n" +
                     "Content-Type: $detectedMime\r\n" +
                     "Content-Length: $size\r\n" +
                     "Accept-Ranges: bytes\r\n" +
+                    "contentFeatures.dlna.org: DLNA.ORG_OP=11;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n" +
+                    "transferMode.dlna.org: Streaming\r\n" +
                     "Connection: keep-alive\r\n\r\n"
         }
 
@@ -215,23 +218,47 @@ class HttpMediaServer(private val context: Context, private val port: Int) {
         }
 
         val buffer = ByteArray(64 * 1024)
+        var streamToWriteFrom: java.io.InputStream? = null
         try {
-            val rawInputStream = if (uri != null) {
-                context.contentResolver.openInputStream(uri)
-            } else {
-                file!!.inputStream()
+            if (uri != null) {
+                val pfd = context.contentResolver.openFileDescriptor(uri, "r")
+                if (pfd != null) {
+                    streamToWriteFrom = android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd)
+                }
+            } else if (file != null) {
+                streamToWriteFrom = java.io.FileInputStream(file)
             }
 
-            rawInputStream?.use { stream ->
-                var skippedBytes = 0L
-                while (skippedBytes < start) {
-                    val skipped = stream.skip(start - skippedBytes)
-                    if (skipped <= 0) {
-                        val read = stream.read(buffer, 0, minOf(buffer.size.toLong(), start - skippedBytes).toInt())
-                        if (read == -1) break
-                        skippedBytes += read
-                    } else {
-                        skippedBytes += skipped
+            streamToWriteFrom?.use { stream ->
+                // High speed zero-overhead seek using native FileChannel
+                if (stream is java.io.FileInputStream) {
+                    try {
+                        stream.channel.position(start)
+                    } catch (e: Exception) {
+                        // If file channel seek fails, fallback to stream skip
+                        var skippedBytes = 0L
+                        while (skippedBytes < start) {
+                            val skipped = stream.skip(start - skippedBytes)
+                            if (skipped <= 0) {
+                                val read = stream.read(buffer, 0, minOf(buffer.size.toLong(), start - skippedBytes).toInt())
+                                if (read == -1) break
+                                skippedBytes += read
+                            } else {
+                                skippedBytes += skipped
+                            }
+                        }
+                    }
+                } else {
+                    var skippedBytes = 0L
+                    while (skippedBytes < start) {
+                        val skipped = stream.skip(start - skippedBytes)
+                        if (skipped <= 0) {
+                            val read = stream.read(buffer, 0, minOf(buffer.size.toLong(), start - skippedBytes).toInt())
+                            if (read == -1) break
+                            skippedBytes += read
+                        } else {
+                            skippedBytes += skipped
+                        }
                     }
                 }
 
